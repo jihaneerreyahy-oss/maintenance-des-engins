@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion Parc Engins</title>
+    <style>
+        :root { --blue: #4a86e8; --green: #28a745; --red: #dc3545; --gray: #6c757d; }
+        body { font-family: Arial, sans-serif; margin: 0; background: #f0f2f5; padding-bottom: 50px; }
+        h2, h3 { color: #333; border-left: 5px solid var(--blue); padding-left: 10px; margin-left: 15px; }
+        
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin: 15px; }
+        .scroll-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 800px; }
+        th { background: var(--blue); color: white; padding: 12px; text-align: left; font-size: 13px; border: 1px solid #ddd; }
+        td { border: 1px solid #ddd; padding: 12px; background: #fff; font-size: 13px; }
+        tr:nth-child(even) td { background-color: #f9f9f9; }
+        tr:active { background: #e8f0fe; }
+
+        .btn { padding: 12px 15px; border: none; border-radius: 4px; color: white; cursor: pointer; font-weight: bold; margin: 5px 2px; }
+        .btn-add { background: var(--green); }
+        .btn-close { background: var(--gray); }
+        .btn-del { background: var(--red); padding: 8px 10px; font-size: 14px; }
+        .btn-reset { background: black; width: calc(100% - 30px); margin: 20px 15px; }
+        
+        input { padding: 12px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 5px; width: 100%; box-sizing: border-box; font-size: 14px; }
+        
+        #detail-view { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 100; padding: 15px; box-sizing: border-box; overflow-y: auto; }
+        
+        .row-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; background: #f9f9f9; padding: 15px; border-radius: 5px; border: 1px solid #eee; }
+        .action-cell { width: 50px; text-align: center; }
+
+        @media (max-width: 600px) {
+            .row-form { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="main-view">
+    <h2 style="margin-top:20px;">Gestion Parc Engins</h2>
+    
+    <div class="card">
+        <h3>+ Ajouter Nouvel Engin</h3>
+        <div class="row-form">
+            <input type="text" id="m-code" placeholder="Code (ex: Pe-1)">
+            <input type="text" id="m-type" placeholder="Type Engin">
+            <input type="text" id="m-marque" placeholder="Marque">
+            <input type="text" id="m-modele" placeholder="Modèle">
+            <input type="text" id="m-imm" placeholder="N° Immatriculation">
+            <input type="date" id="m-date" placeholder="Date d'achat">
+        </div>
+        <button class="btn btn-add" style="width:100%" onclick="addMainRow()">AJOUTER À LA LISTE</button>
+    </div>
+
+    <div class="card scroll-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th><th>Type</th><th>Marque</th><th>Modèle</th><th>N Immatriculation</th><th>Date d'achat</th><th class="action-cell">X</th>
+                </tr>
+            </thead>
+            <tbody id="mainBody"></tbody>
+        </table>
+    </div>
+    
+    <button class="btn btn-reset" onclick="clearAllData()">⚠️ RÉINITIALISER TOUTE L'APP</button>
+</div>
+
+<!-- VIEW DETAILS -->
+<div id="detail-view">
+    <button class="btn btn-close" onclick="closeDetails()">← Retour au menu</button>
+    <h2 id="detail-title" style="margin-top:20px;">Détails</h2>
+    
+    <div class="card">
+        <h3>+ Ajouter une Maintenance / Filtre</h3>
+        <div class="row-form">
+            <input type="date" id="d-dest" placeholder="Destination">
+            <input type="text" id="d-gas" placeholder="Gas Filter">
+            <input type="text" id="d-air" placeholder="Air Filter">
+            <input type="text" id="d-conteur" placeholder="Contour">
+            <input type="text" id="d-piece" placeholder="Piece">
+        </div>
+        <button class="btn btn-add" style="width:100%" onclick="addSubRow()">AJOUTER LA LIGNE</button>
+    </div>
+
+    <div class="card scroll-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>Destination</th><th>Gas Filter</th><th>Air Filter</th><th>Contour</th><th>piece</th><th class="action-cell">X</th>
+                </tr>
+            </thead>
+            <tbody id="subBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // DATA 
+    const initialData = [
+        { code: "Pe-1", type: "Pelle sur pneu", marque: "Case", modele: "888BP-1995", imm: "E5018BDS", date: "26/08/2013", details: [] },
+        { code: "Pe-2", type: "Pelle sur pneu", marque: "Case", modele: "788", imm: "CGG228083", date: "31/12/2024", details: [] },
+        { code: "Tr-1", type: "Tractopelle", marque: "Caterpillar", modele: "428", imm: "S6TC6030", date: "01/01/2013", details: [] },
+        { code: "Tr-2", type: "Tractopelle", marque: "Komatsu", modele: "WB93 R5 SV - 2020", imm: "F64681", date: "16/06/2020", details: [] },
+        { code: "Tr-3", type: "Tractopelle", marque: "Komatsu", modele: "WB93 R5 SV - 2020", imm: "F64682", date: "16/06/2020", details: [] },
+        { code: "Tr-4", type: "Tractopelle", marque: "Caterpillar", modele: "428-1999", imm: "6TC09656", date: "20/05/2005", details: [] },
+        { code: "Tr-6", type: "Tractopelle", marque: "BULL", modele: "HD100", imm: "BCEHH100EBHL02696", date: "24/10/2025", details: [] },
+        { code: "Tr-7", type: "Tractopelle", marque: "BULL", modele: "HD100", imm: "BCEHH100EBHL02691", date: "24/10/2025", details: [] },
+        { code: "Tr-8", type: "Tractopelle", marque: "BULL", modele: "HD100", imm: "BCEHH100EBHL02690", date: "24/10/2025", details: [] },
+        { code: "Tr-9", type: "Tractopelle", marque: "BULL", modele: "HD100", imm: "BCEHH100EBHL02695", date: "24/10/2025", details: [] },
+        { code: "Bo-1", type: "Bobcat", marque: "Komatsu", modele: "322", imm: "3222534", date: "05/09/2022", details: [] },
+        { code: "Au-1", type: "Autobétonniere", marque: "DIECI", modele: "LH 678 - 2,5 m3", imm: "6780586", date: "02/09/2022", details: [] },
+        { code: "Tr-10", type: "Tractopelle", marque: "JCB", modele: "3CX - 2000", imm: "SLP3CXTSYE0496491", date: "17/01/2022", details: [] },
+        { code: "Bo-2", type: "Bobcat", marque: "BULL", modele: "AV490", imm: "BCESSLKUHE2501207", date: "27/10/2025", details: [] },
+        { code: "Au-2", type: "Autobétonniere", marque: "MERCEDES", modele: "2022", imm: "44586-A-40", date: "05/09/2022", details: [] },
+        { code: "Ni-1", type: "Niveleuse", marque: "OK", modele: "F 106A-1995", imm: "-", date: "-", details: [] },
+        { code: "Vo-10", type: "Voiture", marque: "Renault", modele: "R4", imm: "36659-A-7", date: "29/02/2024", details: [] }
+    ];
+
+    let engins = JSON.parse(localStorage.getItem('myEnginsData')) || initialData;
+    let currentEnginIndex = null;
+
+    function renderMainTable() {
+        const body = document.getElementById('mainBody');
+        body.innerHTML = '';
+        engins.forEach((item, index) => {
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td onclick="openDetails(${index})"><b>${item.code}</b></td>
+                <td onclick="openDetails(${index})">${item.type}</td>
+                <td onclick="openDetails(${index})">${item.marque}</td>
+                <td onclick="openDetails(${index})">${item.modele}</td>
+                <td onclick="openDetails(${index})">${item.imm}</td>
+                <td onclick="openDetails(${index})">${item.date}</td>
+                <td class="action-cell"><button class="btn btn-del" onclick="deleteMainRow(${index})">🗑️</button></td>
+            `;
+            body.appendChild(tr);
+        });
+        save();
+    }
+
+    function addMainRow() {
+        let code = document.getElementById('m-code').value;
+        if(!code) return alert("Veuillez entrer au moins le code !");
+        let newEngin = {
+            code: code,
+            type: document.getElementById('m-type').value,
+            marque: document.getElementById('m-marque').value,
+            modele: document.getElementById('m-modele').value,
+            imm: document.getElementById('m-imm').value,
+            date: document.getElementById('m-date').value,
+            details: []
+        };
+        engins.unshift(newEngin); // Ajouter au début
+        renderMainTable();
+        document.querySelectorAll('#main-view input').forEach(i => i.value = '');
+    }
+
+    function deleteMainRow(index) {
+        if(confirm("Supprimer définitivement cet engin ?")) {
+            engins.splice(index, 1);
+            renderMainTable();
+        }
+    }
+
+    function openDetails(index) {
+        currentEnginIndex = index;
+        document.getElementById('main-view').style.display = 'none';
+        document.getElementById('detail-view').style.display = 'block';
+        document.getElementById('detail-title').innerText = "Fiche Engin: " + engins[index].code;
+        renderSubTable();
+    }
+
+    function renderSubTable() {
+        const body = document.getElementById('subBody');
+        body.innerHTML = '';
+        engins[currentEnginIndex].details.forEach((det, dIndex) => {
+            body.innerHTML += `
+                <tr>
+                    <td>${det.dest}</td><td>${det.gas}</td><td>${det.air}</td>
+                    <td>${det.conteur}</td><td>${det.piece}</td>
+                    <td class="action-cell"><button class="btn btn-del" onclick="deleteSubRow(${dIndex})">🗑️</button></td>
+                </tr>
+            `;
+        });
+        save();
+    }
+
+    function addSubRow() {
+        let newDet = {
+            dest: document.getElementById('d-dest').value,
+            gas: document.getElementById('d-gas').value,
+            air: document.getElementById('d-air').value,
+            conteur: document.getElementById('d-conteur').value,
+            piece: document.getElementById('d-piece').value
+        };
+        engins[currentEnginIndex].details.push(newDet);
+        renderSubTable();
+        document.querySelectorAll('#detail-view input').forEach(i => i.value = '');
+    }
+
+    function deleteSubRow(dIndex) {
+        if(confirm("Supprimer cette ligne de maintenance ?")) {
+            engins[currentEnginIndex].details.splice(dIndex, 1);
+            renderSubTable();
+        }
+    }
+
+    function clearAllData() {
+        if(confirm("ATTENTION: Cela va effacer tout votre travail et remettre la liste par défaut. Continuer ?")) {
+            localStorage.removeItem('myEnginsData');
+            location.reload();
+        }
+    }
+
+    function closeDetails() {
+        document.getElementById('main-view').style.display = 'block';
+        document.getElementById('detail-view').style.display = 'none';
+        window.scrollTo(0,0);
+    }
+
+    function save() {
+        localStorage.setItem('myEnginsData', JSON.stringify(engins));
+    }
+
+    // Lancer la table au démarrage
+    renderMainTable();
+</script>
+</body>
+</html>
